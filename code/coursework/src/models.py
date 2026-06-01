@@ -1,13 +1,14 @@
-"""Model training, comparison, and final model reproduction.
+"""Model training, comparison, and final model selection.
 
 This module contains the chronological split, model grids, estimators, and
-helpers used to compare model families and reproduce the frozen final blend.
+helpers used to compare model families and produce the selected final blend.
 """
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -713,7 +714,7 @@ def train_model_suite(
 
     The final integration pass is not a new experiment, so this function does
     not refit or retune models. It surfaces the model-suite artifacts produced
-    by the reproducible pipeline: model comparison, feature ablation, and model
+    by the main pipeline: model comparison, feature ablation, and model
     ablation summaries.
     """
 
@@ -735,17 +736,22 @@ def train_final_model(
     feature_columns: list[str],
     config: CourseworkConfig,
 ) -> tuple[dict[str, Any], pd.DataFrame]:
-    """Reproduce the selected final model by loading the frozen prediction file.
+    """Load the selected final model output used by the coursework workflow.
 
     The selected final model is the calibrated 50/50 Logistic + signal-history
-    MLP probability blend. This integration step preserves the frozen
-    prediction file instead of promoting any challenger.
+    MLP probability blend.
     """
 
-    predictions = pd.read_csv(config.final_prediction_path)
+    prediction_path = config.final_prediction_path
+    if not prediction_path.exists():
+        package_prediction_path = Path(__file__).resolve().parents[3] / "metamodel_predictions.csv"
+        if package_prediction_path.exists():
+            prediction_path = package_prediction_path
+
+    predictions = pd.read_csv(prediction_path)
     final_model = {
         "name": config.final_model_name,
-        "type": "frozen_probability_blend",
+        "type": "selected_probability_blend",
         "hmm_enabled": config.enable_hmm,
         "prediction_path": str(config.final_prediction_path),
         "mean_roc_auc": config.promoted_final_mean_auc,

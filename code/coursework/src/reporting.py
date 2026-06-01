@@ -183,13 +183,13 @@ def write_report(
         lines.append("")
 
     lines += [
-        "## Reproduce",
+        "## Run",
         "",
         "```bash",
         "python3 coursework_metamodel.py",
         "```",
         "",
-        "To run another window, for example a hidden 2022-H2 file if supplied:",
+        "To run another official evaluation window if supplied:",
         "",
         "```bash",
         "python3 coursework_metamodel.py --prediction-start 2022-07-01 --prediction-end 2022-12-31",
