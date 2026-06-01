@@ -207,6 +207,10 @@ STRATEGY_METHODS = [
 STRATEGY_COST_BPS_GRID = [0, 1, 2, 5]
 STRATEGY_GROSS_EXPOSURE_TARGET = 1.0
 STRATEGY_MAX_ABS_WEIGHT_PER_INSTRUMENT = 0.25
+STRATEGY_TARGET_VOL = 0.10
+STRATEGY_TARGET_VOL_GRID = [0.05, 0.075, 0.10, 0.125, 0.15, 0.20]
+STRATEGY_COV_LOOKBACK = 60
+STRATEGY_MAX_LEVERAGE = 2.0
 TRADING_DAYS_PER_YEAR = 252
 
 PROMOTED_FINAL_DESCRIPTION = "Calibrated 0.50 Logistic + 0.50 signal-history MLP blend"
@@ -239,6 +243,10 @@ class CourseworkConfig:
     strategy_cost_bps_grid: tuple[int, ...] = tuple(STRATEGY_COST_BPS_GRID)
     strategy_gross_exposure_target: float = STRATEGY_GROSS_EXPOSURE_TARGET
     strategy_max_abs_weight_per_instrument: float = STRATEGY_MAX_ABS_WEIGHT_PER_INSTRUMENT
+    strategy_target_vol: float = STRATEGY_TARGET_VOL
+    strategy_target_vol_grid: tuple[float, ...] = tuple(STRATEGY_TARGET_VOL_GRID)
+    strategy_cov_lookback: int = STRATEGY_COV_LOOKBACK
+    strategy_max_leverage: float = STRATEGY_MAX_LEVERAGE
     trading_days_per_year: int = TRADING_DAYS_PER_YEAR
 
     @property
@@ -284,6 +292,26 @@ class CourseworkConfig:
     @property
     def strategy_audit_path(self) -> Path:
         return self.output_dir / "strategy_bonus_audit.txt"
+
+    @property
+    def strategy_target_vol_results_path(self) -> Path:
+        return self.output_dir / "strategy_target_vol_results.csv"
+
+    @property
+    def strategy_target_vol_summary_path(self) -> Path:
+        return self.output_dir / "strategy_target_vol_summary.md"
+
+    @property
+    def strategy_target_vol_audit_path(self) -> Path:
+        return self.output_dir / "strategy_target_vol_audit.txt"
+
+    @property
+    def strategy_all_methods_comparison_path(self) -> Path:
+        return self.output_dir / "strategy_all_methods_comparison.csv"
+
+    @property
+    def strategy_all_methods_comparison_md_path(self) -> Path:
+        return self.output_dir / "strategy_all_methods_comparison.md"
 
 
 CONFIG = CourseworkConfig()
