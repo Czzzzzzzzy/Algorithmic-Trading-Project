@@ -324,11 +324,79 @@ def evaluate_final_model(
     final_predictions: pd.DataFrame,
     config: CourseworkConfig,
 ) -> pd.DataFrame:
-    """Load the clean OOS evaluation for the frozen final model."""
+    """Evaluate the selected final prediction file from this workflow run."""
 
-    if config.evaluation_summary_path.exists():
-        return pd.read_csv(config.evaluation_summary_path)
-    return pd.DataFrame()
+    if labeled_data.empty or final_predictions.empty:
+        return pd.DataFrame()
+
+    prediction_start = pd.Timestamp(config.prediction_start)
+    prediction_end = pd.Timestamp(config.prediction_end)
+    predictions = final_predictions[["date", "instrument", "prediction"]].copy()
+    predictions["date"] = pd.to_datetime(predictions["date"])
+    predictions["instrument"] = predictions["instrument"].astype(str).str.lower()
+
+    all_labels = labeled_data.copy()
+    all_labels["date"] = pd.to_datetime(all_labels["date"])
+    all_labels["instrument"] = all_labels["instrument"].astype(str).str.lower()
+    labels = all_labels[
+        (all_labels["date"] >= prediction_start)
+        & (all_labels["date"] <= prediction_end)
+        & all_labels["label"].notna()
+    ].copy()
+    if labels.empty:
+        return pd.DataFrame()
+
+    eval_frame = labels[["date", "instrument", "label", "side_return"]].merge(
+        predictions,
+        on=["date", "instrument"],
+        how="inner",
+    )
+    if eval_frame.empty:
+        return pd.DataFrame()
+
+    rows: list[dict[str, Any]] = []
+    for inst in INSTRUMENTS:
+        inst_frame = eval_frame[eval_frame["instrument"] == inst].copy()
+        if inst_frame.empty:
+            continue
+
+        y_true = inst_frame["label"].astype(int).to_numpy()
+        proba = inst_frame["prediction"].astype(float).to_numpy()
+        meta = metric_bundle(y_true, proba, threshold=0.5)
+        baseline = baseline_comparison_metrics(y_true, inst_frame["side_return"])
+        meta_take = proba >= 0.5
+        train_rows = all_labels[
+            (all_labels["instrument"] == inst)
+            & (all_labels["date"] < prediction_start)
+            & all_labels["label"].notna()
+        ]
+
+        rows.append(
+            {
+                "instrument": inst,
+                "asset_class": ASSET_CLASS.get(inst, "unknown"),
+                "selected_family": "logistic_mlp_50_50_blend",
+                "final_experiment": "selected 50/50 blend",
+                "validation_score": np.nan,
+                "selected_threshold": 0.5,
+                "n_train": int(len(train_rows)),
+                "n_validation": np.nan,
+                "n_test": int(len(inst_frame)),
+                **{f"meta_{key}": value for key, value in meta.items()},
+                **{f"meta_05_{key}": value for key, value in meta.items()},
+                **{f"baseline_{key}": value for key, value in baseline.items()},
+                "baseline_mean_side_return": baseline.get("mean_side_return", np.nan),
+                "meta_trade_rate": float(meta_take.mean()) if len(meta_take) else np.nan,
+                "meta_mean_side_return_when_taken": (
+                    float(inst_frame.loc[meta_take, "side_return"].mean()) if meta_take.any() else np.nan
+                ),
+                "meta_total_side_return_when_taken": (
+                    float(inst_frame.loc[meta_take, "side_return"].sum()) if meta_take.any() else 0.0
+                ),
+            }
+        )
+
+    return pd.DataFrame(rows)
 
 
 def compare_to_primary_signal_baseline(

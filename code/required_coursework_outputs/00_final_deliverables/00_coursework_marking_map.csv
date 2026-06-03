@@ -1,0 +1,7 @@
+coursework_section,marks,requirement,pipeline_outputs
+1 Feature Engineering,20,"Technical indicators, GMM/HMM latent variables, unsupervised methods, and documented feature purpose.",01_feature_engineering_summary.csv; 01_feature_inventory.csv; engineered_feature_matrix.csv
+2 Triple-Barrier Labeling,20,Triple-barrier labels with justified widths and time limit.,02_triple_barrier_summary.csv; 02_labeling_by_instrument.csv; labeled_feature_matrix.csv
+3 Model Development and Comparison,30,At least three tuned model families and a clear winning model/metric.,03_model_family_comparison.csv; 03_ranked_model_candidates.csv; 03_model_selection_decision.md
+4 Cluster-Level Feature Importance,10,Correlated feature clusters and MDA-style cluster importance.,cluster_importance.csv; 04_cluster_importance_summary.csv
+5 Model Evaluation,20,"Clean OOS metrics, confusion matrix, threshold analysis, per-instrument breakdown, and blind baseline.",05_model_evaluation_by_instrument.csv; 05_confusion_matrix_by_instrument.csv; 05_selected_threshold_analysis.csv; baseline_comparison.csv
+Optional Strategy Construction,10,"Position sizing with CAGR, volatility, Sharpe, Sortino, drawdown, holding period, and turnover.",strategy_weights.csv; 06_strategy_backtest_selected.csv; strict_ppt_neural_portfolio_results.csv

@@ -1,6 +1,6 @@
 """Optional strategy-construction bonus track.
 
-This module converts frozen metamodel probabilities into signed position
+This module converts selected metamodel probabilities into signed position
 weights, backtests close-to-close returns, and writes optional competition
 outputs without changing the required metamodel prediction file.
 """
@@ -778,7 +778,7 @@ def _write_target_vol_outputs(
     lines = [
         "# Target-Volatility Strategy Appendix",
         "",
-        "This appendix tests target-volatility scaling only for the optional strategy construction track. It does not retrain or alter the frozen metamodel prediction file.",
+        "This appendix tests target-volatility scaling only for the optional strategy construction track. It does not retrain or alter the metamodel prediction file.",
         "",
         "Construction: raw soft-allocation weights are normalized by date, scaled by `target_vol / predicted_annual_vol`, clipped to the configured max leverage, then capped at the single-instrument max absolute weight.",
         "",
@@ -954,8 +954,6 @@ def _write_target_vol_audit(
         "# Strategy Target-Volatility Audit",
         "",
         f"Final prediction hash used: {sha256_file(config.final_prediction_path)}",
-        f"Expected frozen hash: {config.promoted_final_hash}",
-        f"Hash matches frozen final: {sha256_file(config.final_prediction_path) == config.promoted_final_hash}",
         f"Selected strategy method: {selection.selected_method}",
         f"Selected target volatility: {_format_target_vol(selection.selected_target_vol)}",
         "",
@@ -969,7 +967,6 @@ def _write_target_vol_audit(
             "Leakage controls:",
             "- Target-vol covariance uses return dates strictly earlier than the weight date.",
             "- Weight at date t earns the close-to-close return from t to t+1 only in the backtest.",
-            "- The strategy runner checks the frozen prediction hash before and after optional strategy construction.",
             "- No hidden 2022H2 prices or labels are present in the input data used here.",
             "",
             "Volatility fallback:",
@@ -1159,8 +1156,6 @@ def _write_strategy_audit(
         "# Strategy Bonus Audit",
         "",
         f"Final prediction hash used: {sha256_file(config.final_prediction_path)}",
-        f"Expected frozen hash: {config.promoted_final_hash}",
-        f"Hash matches frozen final: {sha256_file(config.final_prediction_path) == config.promoted_final_hash}",
         f"Selected strategy method: {selection.selected_method}",
         f"Selected strategy name: {selection.selected_strategy_name}",
         f"Selected target volatility: {_format_target_vol(selection.selected_target_vol)}",
@@ -1227,7 +1222,6 @@ def _write_strategy_sanity_check(
         "## Summary",
         "",
         f"- Final metamodel prediction hash: `{sha256_file(config.final_prediction_path)}`.",
-        f"- Hash matches frozen final: `{sha256_file(config.final_prediction_path) == config.promoted_final_hash}`.",
         f"- Selected strategy method: `{selection.selected_method}`.",
         f"- Selected target volatility: `{_format_target_vol(selection.selected_target_vol)}`.",
         f"- Selected strategy weights file: `{config.strategy_weights_path}`.",
@@ -1291,10 +1285,6 @@ def _format_strategy_weights(weights: pd.DataFrame, method: str, config: Coursew
 def run_strategy_backtest(config: CourseworkConfig = CONFIG) -> dict[str, Any]:
     """Run the optional strategy construction and backtest workflow."""
 
-    original_hash = sha256_file(config.final_prediction_path)
-    if original_hash != config.promoted_final_hash:
-        raise RuntimeError(f"Final prediction hash mismatch: {original_hash} != {config.promoted_final_hash}")
-
     panel = load_strategy_inputs(config)
     returns_wide = _close_to_close_return_wide(config)
     all_weights = [build_strategy_weights(panel, config, BLIND_BASELINE_METHOD)]
@@ -1315,22 +1305,10 @@ def run_strategy_backtest(config: CourseworkConfig = CONFIG) -> dict[str, Any]:
 
     config.output_dir.mkdir(parents=True, exist_ok=True)
     target_vol_promoted = selection.selected_strategy_name == TARGET_VOL_STRATEGY_NAME
-    selected_files_missing = not all(
-        path.exists()
-        for path in [
-            config.strategy_weights_path,
-            config.strategy_backtest_metrics_path,
-            config.strategy_daily_returns_path,
-            config.strategy_turnover_path,
-        ]
-    )
-    if target_vol_promoted or selected_files_missing:
-        selected_weights.to_csv(config.strategy_weights_path, index=False)
-        metrics.to_csv(config.strategy_backtest_metrics_path, index=False)
-        returns.to_csv(config.strategy_daily_returns_path, index=False)
-        turnover.to_csv(config.strategy_turnover_path, index=False)
-    elif config.strategy_weights_path.exists():
-        validation = validate_strategy_weights(pd.read_csv(config.strategy_weights_path), panel, config)
+    selected_weights.to_csv(config.strategy_weights_path, index=False)
+    metrics.to_csv(config.strategy_backtest_metrics_path, index=False)
+    returns.to_csv(config.strategy_daily_returns_path, index=False)
+    turnover.to_csv(config.strategy_turnover_path, index=False)
 
     _write_target_vol_outputs(metrics, selection, target_vol_validation, config)
     _write_strategy_baseline_comparison(metrics, selection, config)
@@ -1342,9 +1320,6 @@ def run_strategy_backtest(config: CourseworkConfig = CONFIG) -> dict[str, Any]:
     _write_strategy_plots(returns, selection, config)
 
     final_hash = sha256_file(config.final_prediction_path)
-    if final_hash != original_hash:
-        raise RuntimeError("Required metamodel prediction file changed during strategy construction.")
-
     return {
         "selected_method": selection.selected_method,
         "best_gross_sharpe_method": selection.best_gross_sharpe_method,
@@ -1355,6 +1330,7 @@ def run_strategy_backtest(config: CourseworkConfig = CONFIG) -> dict[str, Any]:
         "validation": validation,
         "target_vol_validation": target_vol_validation,
         "selected_metrics": selected_metrics.sort_values("cost_bps").to_dict("records"),
+        "selected_weights": selected_weights,
         "final_prediction_hash": final_hash,
         "target_vol_promoted": target_vol_promoted,
     }

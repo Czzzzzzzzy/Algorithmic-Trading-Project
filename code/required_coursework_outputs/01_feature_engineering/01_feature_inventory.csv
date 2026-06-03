@@ -1,0 +1,117 @@
+feature,feature_family,purpose,used_by_final_logistic_anchor,used_by_final_signal_history_mlp
+asset_class_mom_20,cross_sectional_context,Captures where an instrument sits relative to the 11-instrument universe.,True,True
+asset_class_vol_20,cross_sectional_context,Captures where an instrument sits relative to the 11-instrument universe.,True,True
+cs_mom_20_rank,cross_sectional_context,Captures where an instrument sits relative to the 11-instrument universe.,True,True
+cs_mom_63_rank,cross_sectional_context,Captures where an instrument sits relative to the 11-instrument universe.,True,True
+cs_rsi_rank,cross_sectional_context,Captures where an instrument sits relative to the 11-instrument universe.,True,True
+cs_vol_20_rank,cross_sectional_context,Captures where an instrument sits relative to the 11-instrument universe.,True,True
+cs_volume_rank,cross_sectional_context,Captures where an instrument sits relative to the 11-instrument universe.,True,True
+gmm_entropy,gmm_latent_regime,Captures unsupervised Gaussian-mixture market regimes fitted on pre-2020 data.,True,True
+gmm_regime_0,gmm_latent_regime,Captures unsupervised Gaussian-mixture market regimes fitted on pre-2020 data.,True,True
+gmm_regime_1,gmm_latent_regime,Captures unsupervised Gaussian-mixture market regimes fitted on pre-2020 data.,True,True
+gmm_regime_2,gmm_latent_regime,Captures unsupervised Gaussian-mixture market regimes fitted on pre-2020 data.,True,True
+gmm_regime_id,gmm_latent_regime,Captures unsupervised Gaussian-mixture market regimes fitted on pre-2020 data.,True,True
+hmm_days_in_state,hmm_latent_state,Captures filtered hidden Markov regime probabilities and state persistence.,False,False
+hmm_entropy,hmm_latent_state,Captures filtered hidden Markov regime probabilities and state persistence.,False,False
+hmm_state_0_prob,hmm_latent_state,Captures filtered hidden Markov regime probabilities and state persistence.,False,False
+hmm_state_1_prob,hmm_latent_state,Captures filtered hidden Markov regime probabilities and state persistence.,False,False
+hmm_state_2_prob,hmm_latent_state,Captures filtered hidden Markov regime probabilities and state persistence.,False,False
+hmm_state_change_prob,hmm_latent_state,Captures filtered hidden Markov regime probabilities and state persistence.,False,False
+hmm_state_id,hmm_latent_state,Captures filtered hidden Markov regime probabilities and state persistence.,False,False
+body_pct,other_market_context,Additional lagged market context used by the metamodel.,True,True
+gap_pct,other_market_context,Additional lagged market context used by the metamodel.,True,True
+rv_10,other_market_context,Additional lagged market context used by the metamodel.,True,True
+rv_20,other_market_context,Additional lagged market context used by the metamodel.,True,True
+rv_5,other_market_context,Additional lagged market context used by the metamodel.,True,True
+rv_63,other_market_context,Additional lagged market context used by the metamodel.,True,True
+signal_abs,other_market_context,Additional lagged market context used by the metamodel.,True,True
+signal_changed,other_market_context,Additional lagged market context used by the metamodel.,True,True
+signal_long_rate_20,other_market_context,Additional lagged market context used by the metamodel.,True,True
+signal_nonzero_rate_20,other_market_context,Additional lagged market context used by the metamodel.,True,True
+signal_run_length,other_market_context,Additional lagged market context used by the metamodel.,True,True
+signal_short_rate_20,other_market_context,Additional lagged market context used by the metamodel.,True,True
+signal_zero,other_market_context,Additional lagged market context used by the metamodel.,True,True
+pca_ohlcv_1,pca_unsupervised_factors,Captures lower-dimensional OHLCV factors from unsupervised PCA.,True,True
+pca_ohlcv_2,pca_unsupervised_factors,Captures lower-dimensional OHLCV factors from unsupervised PCA.,True,True
+pca_ohlcv_3,pca_unsupervised_factors,Captures lower-dimensional OHLCV factors from unsupervised PCA.,True,True
+open_interest_chg_1,positioning_open_interest,Captures futures participation and positioning pressure.,True,True
+open_interest_trend_20_60,positioning_open_interest,Captures futures participation and positioning pressure.,True,True
+open_interest_z_20,positioning_open_interest,Captures futures participation and positioning pressure.,True,True
+prev_signal,primary_signal_context,Captures the original primary-signal direction and simple signal-state flags.,True,True
+signal_long,primary_signal_context,Captures the original primary-signal direction and simple signal-state flags.,True,True
+signal_short,primary_signal_context,Captures the original primary-signal direction and simple signal-state flags.,True,True
+gmm_max_prob,regime_interactions,Captures whether primary-signal quality depends on latent market regime.,False,False
+gmm_state_0_x_signal,regime_interactions,Captures whether primary-signal quality depends on latent market regime.,False,False
+gmm_state_1_x_signal,regime_interactions,Captures whether primary-signal quality depends on latent market regime.,False,False
+gmm_state_2_x_signal,regime_interactions,Captures whether primary-signal quality depends on latent market regime.,False,False
+gmm_state_change,regime_interactions,Captures whether primary-signal quality depends on latent market regime.,False,False
+pca_ohlcv_1_x_signal,regime_interactions,Captures whether primary-signal quality depends on latent market regime.,False,False
+pca_ohlcv_2_x_signal,regime_interactions,Captures whether primary-signal quality depends on latent market regime.,False,False
+pca_ohlcv_3_x_signal,regime_interactions,Captures whether primary-signal quality depends on latent market regime.,False,False
+log_ret_1,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+ma_gap_10,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+ma_gap_20,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+ma_gap_5,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+ma_gap_63,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+mom_10,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+mom_20,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+mom_5,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+mom_63,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+price_z_10,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+price_z_20,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+price_z_5,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+price_z_63,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+ret_1,returns_and_momentum,Captures short- and medium-term price continuation or reversal.,True,True
+side_bollinger_position,side_adjusted,Captures whether recent market moves agree with the primary-signal direction.,False,True
+side_macd,side_adjusted,Captures whether recent market moves agree with the primary-signal direction.,False,True
+side_momentum_20d,side_adjusted,Captures whether recent market moves agree with the primary-signal direction.,False,True
+side_return_1d,side_adjusted,Captures whether recent market moves agree with the primary-signal direction.,False,True
+side_return_5d,side_adjusted,Captures whether recent market moves agree with the primary-signal direction.,False,True
+side_rsi,side_adjusted,Captures whether recent market moves agree with the primary-signal direction.,False,True
+side_vol_adj_momentum,side_adjusted,Captures whether recent market moves agree with the primary-signal direction.,False,True
+regime_conditioned_hit_rate_60d,signal_history,"Captures recent primary-signal hit rate, payoff, and streak behaviour.",False,False
+signal_avg_return_60d,signal_history,"Captures recent primary-signal hit rate, payoff, and streak behaviour.",False,True
+signal_count_60d,signal_history,"Captures recent primary-signal hit rate, payoff, and streak behaviour.",False,True
+signal_hit_rate_120d,signal_history,"Captures recent primary-signal hit rate, payoff, and streak behaviour.",False,True
+signal_hit_rate_20d,signal_history,"Captures recent primary-signal hit rate, payoff, and streak behaviour.",False,True
+signal_hit_rate_60d,signal_history,"Captures recent primary-signal hit rate, payoff, and streak behaviour.",False,True
+signal_recent_fail_streak,signal_history,"Captures recent primary-signal hit rate, payoff, and streak behaviour.",False,True
+signal_recent_success_streak,signal_history,"Captures recent primary-signal hit rate, payoff, and streak behaviour.",False,True
+signal_win_rate_long_60d,signal_history,"Captures recent primary-signal hit rate, payoff, and streak behaviour.",False,True
+signal_win_rate_short_60d,signal_history,"Captures recent primary-signal hit rate, payoff, and streak behaviour.",False,True
+bollinger_bandwidth_20,technical_indicators,"Captures overbought/oversold, trend, and mean-reversion context.",True,True
+bollinger_pos_20,technical_indicators,"Captures overbought/oversold, trend, and mean-reversion context.",True,True
+macd_hist_pct,technical_indicators,"Captures overbought/oversold, trend, and mean-reversion context.",True,True
+macd_pct,technical_indicators,"Captures overbought/oversold, trend, and mean-reversion context.",True,True
+macd_signal_pct,technical_indicators,"Captures overbought/oversold, trend, and mean-reversion context.",True,True
+rsi_14,technical_indicators,"Captures overbought/oversold, trend, and mean-reversion context.",True,True
+stoch_14,technical_indicators,"Captures overbought/oversold, trend, and mean-reversion context.",True,True
+side_trend_tstat,trend_scanning,Captures persistent trends using rolling trend t-statistics.,False,False
+trend_scan_abs_tstat,trend_scanning,Captures persistent trends using rolling trend t-statistics.,False,False
+trend_scan_best_window,trend_scanning,Captures persistent trends using rolling trend t-statistics.,False,False
+trend_scan_sign,trend_scanning,Captures persistent trends using rolling trend t-statistics.,False,False
+trend_scan_tstat_20,trend_scanning,Captures persistent trends using rolling trend t-statistics.,False,False
+trend_scan_tstat_60,trend_scanning,Captures persistent trends using rolling trend t-statistics.,False,False
+atr_14,volatility_and_range,"Captures risk state, range expansion, and changing noise level.",True,True
+downside_vol_20,volatility_and_range,"Captures risk state, range expansion, and changing noise level.",True,True
+ewma_vol_20,volatility_and_range,"Captures risk state, range expansion, and changing noise level.",True,True
+ewma_vol_60,volatility_and_range,"Captures risk state, range expansion, and changing noise level.",True,True
+log_dollar_volume,volatility_and_range,"Captures risk state, range expansion, and changing noise level.",True,True
+parkinson_vol_20,volatility_and_range,"Captures risk state, range expansion, and changing noise level.",True,True
+range_pct,volatility_and_range,"Captures risk state, range expansion, and changing noise level.",True,True
+volume_chg_1,volatility_and_range,"Captures risk state, range expansion, and changing noise level.",True,True
+volume_oi_ratio,volatility_and_range,"Captures risk state, range expansion, and changing noise level.",True,True
+volume_trend_20_60,volatility_and_range,"Captures risk state, range expansion, and changing noise level.",True,True
+volume_z_20,volatility_and_range,"Captures risk state, range expansion, and changing noise level.",True,True
+atr_percentile_252d,volatility_stress,"Captures stressed markets, drawdowns, gaps, and volatility-of-volatility.",False,False
+drawdown_20d,volatility_stress,"Captures stressed markets, drawdowns, gaps, and volatility-of-volatility.",False,False
+drawdown_252d,volatility_stress,"Captures stressed markets, drawdowns, gaps, and volatility-of-volatility.",False,False
+drawdown_60d,volatility_stress,"Captures stressed markets, drawdowns, gaps, and volatility-of-volatility.",False,False
+gap_return,volatility_stress,"Captures stressed markets, drawdowns, gaps, and volatility-of-volatility.",False,False
+intraday_reversal,volatility_stress,"Captures stressed markets, drawdowns, gaps, and volatility-of-volatility.",False,False
+overnight_return,volatility_stress,"Captures stressed markets, drawdowns, gaps, and volatility-of-volatility.",False,False
+range_percentile_63d,volatility_stress,"Captures stressed markets, drawdowns, gaps, and volatility-of-volatility.",False,False
+vol_of_vol_20d,volatility_stress,"Captures stressed markets, drawdowns, gaps, and volatility-of-volatility.",False,False
+vol_percentile_252d,volatility_stress,"Captures stressed markets, drawdowns, gaps, and volatility-of-volatility.",False,False
+vol_percentile_63d,volatility_stress,"Captures stressed markets, drawdowns, gaps, and volatility-of-volatility.",False,False
+amihud_20,volume_liquidity,"Captures activity, liquidity stress, and price-impact conditions.",True,True

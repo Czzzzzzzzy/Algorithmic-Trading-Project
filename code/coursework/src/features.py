@@ -6,8 +6,10 @@ and signal-history features while avoiding same-day or future information.
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -26,7 +28,7 @@ from .config import (
     USE_HMM_EXTENSION,
 )
 from .data_loader import merge_price_and_signal_data
-from .utils import rolling_percentile_rank, rolling_trend_tstat, rsi, safe_divide
+from .utils import rolling_percentile_rank, rolling_trend_tstat, rsi, safe_divide, sha256_file
 
 
 def add_group_features(group: pd.DataFrame) -> pd.DataFrame:
@@ -551,6 +553,103 @@ def add_controlled_features(frame: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def _metadata_path(csv_path: Path) -> Path:
+    return csv_path.with_name(f"{csv_path.name}.metadata.json")
+
+
+def _input_signature(config: CourseworkConfig, labeled: bool = False) -> dict[str, Any]:
+    def file_signature(path: Path) -> dict[str, Any]:
+        path = Path(path)
+        stat = path.stat()
+        return {
+            "name": path.name,
+            "size": stat.st_size,
+            "sha256": sha256_file(path),
+        }
+
+    signature: dict[str, Any] = {
+        "feature_recipe_version": 2,
+        "ohlcv": file_signature(config.ohlcv_path),
+        "primary_signals": file_signature(config.primary_signals_path),
+        "seed": config.seed,
+        "enable_hmm": config.enable_hmm,
+    }
+    if labeled:
+        signature.update(
+            {
+                "vertical_barrier_days": config.vertical_barrier_days,
+                "profit_taking_multiplier": config.profit_taking_multiplier,
+                "stop_loss_multiplier": config.stop_loss_multiplier,
+            }
+        )
+    return signature
+
+
+def _attach_feature_metadata(feature_data: pd.DataFrame, raw_data: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    feature_data = feature_data.copy()
+    feature_data.attrs.clear()
+    feature_data["date"] = pd.to_datetime(feature_data["date"])
+    feature_data["instrument"] = feature_data["instrument"].astype(str).str.lower()
+    if "primary_signal" in feature_data.columns:
+        feature_data["primary_signal"] = feature_data["primary_signal"].astype(int)
+    feature_data = feature_data.sort_values(["date", "instrument"]).reset_index(drop=True)
+    engineered_features = feature_data[["date", "instrument", "ewma_vol_60", "rv_20"]].copy()
+    engineered_features.attrs.clear()
+    feature_data.attrs["ohlcv"] = raw_data["ohlcv"]
+    feature_data.attrs["signals_long"] = raw_data["signals_long"]
+    feature_data.attrs["engineered_features"] = engineered_features
+    return feature_data
+
+
+def load_feature_cache(raw_data: dict[str, pd.DataFrame], config: CourseworkConfig) -> pd.DataFrame | None:
+    path = config.feature_matrix_path
+    metadata_path = _metadata_path(path)
+    if not config.use_feature_cache or config.rebuild_feature_cache:
+        return None
+    if not path.exists() or not metadata_path.exists():
+        return None
+
+    try:
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return None
+    if metadata != _input_signature(config):
+        return None
+
+    feature_data = pd.read_csv(path, parse_dates=["date"])
+    return _attach_feature_metadata(feature_data, raw_data)
+
+
+def write_feature_cache(feature_data: pd.DataFrame, config: CourseworkConfig) -> Path | None:
+    if not config.write_feature_cache:
+        return None
+    path = config.feature_matrix_path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out = feature_data.copy()
+    out.attrs.clear()
+    out.to_csv(path, index=False)
+    _metadata_path(path).write_text(
+        json.dumps(_input_signature(config), indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+    return path
+
+
+def write_labeled_feature_matrix(labeled_data: pd.DataFrame, config: CourseworkConfig) -> Path | None:
+    if not config.write_feature_cache:
+        return None
+    path = config.labeled_feature_matrix_path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out = labeled_data.copy()
+    out.attrs.clear()
+    out.to_csv(path, index=False)
+    _metadata_path(path).write_text(
+        json.dumps(_input_signature(config, labeled=True), indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+    return path
+
+
 def build_feature_matrix(
     raw_data: dict[str, pd.DataFrame],
     config: CourseworkConfig,
@@ -562,12 +661,18 @@ def build_feature_matrix(
     `labeling.create_triple_barrier_labels`.
     """
 
-    features = build_features(raw_data["ohlcv"], config.seed, use_hmm_extension=config.enable_hmm)
-    feature_data = merge_price_and_signal_data(features, raw_data["signals_long"])
-    feature_data = add_signal_features(feature_data)
-    feature_data.attrs["ohlcv"] = raw_data["ohlcv"]
-    feature_data.attrs["signals_long"] = raw_data["signals_long"]
-    feature_data.attrs["engineered_features"] = features
+    cached = load_feature_cache(raw_data, config)
+    if cached is not None:
+        feature_data = cached
+    else:
+        features = build_features(raw_data["ohlcv"], config.seed, use_hmm_extension=config.enable_hmm)
+        feature_data = merge_price_and_signal_data(features, raw_data["signals_long"])
+        feature_data = add_signal_features(feature_data)
+        feature_data.attrs["ohlcv"] = raw_data["ohlcv"]
+        feature_data.attrs["signals_long"] = raw_data["signals_long"]
+        feature_data.attrs["engineered_features"] = features
+        write_feature_cache(feature_data, config)
+
     feature_columns = [
         col
         for col in feature_data.select_dtypes(include=[np.number]).columns

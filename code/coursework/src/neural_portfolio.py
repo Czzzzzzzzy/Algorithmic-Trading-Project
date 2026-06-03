@@ -168,13 +168,8 @@ def _final_prediction_path(config: CourseworkConfig) -> Path:
     raise FileNotFoundError(f"Missing metamodel prediction file at {config.final_prediction_path}.")
 
 
-def _load_prediction_file(config: CourseworkConfig) -> pd.DataFrame:
-    path = _final_prediction_path(config)
-    observed_hash = sha256_file(path)
-    if _is_default_public_window(config) and observed_hash != config.promoted_final_hash:
-        raise RuntimeError(f"Final prediction hash mismatch: {observed_hash} != {config.promoted_final_hash}")
-
-    predictions = pd.read_csv(path)
+def _prepare_prediction_frame(predictions: pd.DataFrame, config: CourseworkConfig) -> pd.DataFrame:
+    predictions = predictions.copy()
     expected = ["date", "instrument", "prediction"]
     if list(predictions.columns) != expected:
         raise ValueError(f"Prediction file must have exact columns {expected}.")
@@ -191,6 +186,11 @@ def _load_prediction_file(config: CourseworkConfig) -> pd.DataFrame:
     if predictions.empty:
         raise ValueError(f"No metamodel predictions found in requested window {start.date()} to {end.date()}.")
     return predictions.sort_values(["date", "instrument"]).reset_index(drop=True)
+
+
+def _load_prediction_file(config: CourseworkConfig) -> pd.DataFrame:
+    path = _final_prediction_path(config)
+    return _prepare_prediction_frame(pd.read_csv(path), config)
 
 
 def _ewma_volatility(returns: pd.Series, span: int = EWMA_SPAN) -> pd.Series:
@@ -264,9 +264,9 @@ def _price_feature_frame(config: CourseworkConfig) -> pd.DataFrame:
 
 
 def _add_causal_probability_channel(panel: pd.DataFrame, public_predictions: pd.DataFrame) -> pd.DataFrame:
-    """Add frozen public p_hat and causal pre-public p_hat proxy.
+    """Add selected public p_hat and causal pre-public p_hat proxy.
 
-    The frozen final metamodel file covers only the requested prediction window.
+    The selected metamodel file covers only the requested prediction window.
     For earlier neural-portfolio training rows, this compact package uses a
     causal expanding-window signal-success probability proxy. It is shifted by
     one row per instrument, so row t never uses its own t->t+1 return as p_hat.
@@ -289,18 +289,25 @@ def _add_causal_probability_channel(panel: pd.DataFrame, public_predictions: pd.
     out = pd.concat(pieces, ignore_index=True).sort_values(["date", "instrument"]).reset_index(drop=True)
     out["prediction"] = out["prediction_proxy"].fillna(0.5)
 
-    public = public_predictions.rename(columns={"prediction": "frozen_prediction"})
+    public = public_predictions.rename(columns={"prediction": "selected_prediction"})
     out = out.merge(public, on=["date", "instrument"], how="left")
-    has_frozen = out["frozen_prediction"].notna()
-    out.loc[has_frozen, "prediction"] = out.loc[has_frozen, "frozen_prediction"]
-    out["probability_channel_source"] = np.where(has_frozen, "frozen_metamodel_prediction", "causal_expanding_trust_proxy")
-    out = out.drop(columns=["frozen_prediction", "signal_success"])
+    has_selected = out["selected_prediction"].notna()
+    out.loc[has_selected, "prediction"] = out.loc[has_selected, "selected_prediction"]
+    out["probability_channel_source"] = np.where(has_selected, "selected_metamodel_prediction", "causal_expanding_trust_proxy")
+    out = out.drop(columns=["selected_prediction", "signal_success"])
     out["prediction"] = out["prediction"].astype(float).clip(0.0, 1.0)
     return out
 
 
-def build_neural_panel(config: CourseworkConfig = CONFIG) -> tuple[pd.DataFrame, pd.DataFrame]:
-    public_predictions = _load_prediction_file(config)
+def build_neural_panel(
+    config: CourseworkConfig = CONFIG,
+    predictions: pd.DataFrame | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    public_predictions = (
+        _load_prediction_file(config)
+        if predictions is None
+        else _prepare_prediction_frame(predictions, config)
+    )
     signals = melt_signals(load_primary_signals(config.primary_signals_path))
     prices = _price_feature_frame(config)
 
@@ -554,33 +561,6 @@ def _build_blind_baseline(panel: pd.DataFrame, public_predictions: pd.DataFrame,
     return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
 
 
-def _build_old_rule_based_comparison(config: CourseworkConfig, public_predictions: pd.DataFrame, panel: pd.DataFrame) -> pd.DataFrame:
-    old_path = config.output_dir / "strategy_weights.csv"
-    if not old_path.exists():
-        return pd.DataFrame()
-    old = pd.read_csv(old_path)
-    if list(old.columns) != ["date", "instrument", "weight"]:
-        return pd.DataFrame()
-    old["date"] = pd.to_datetime(old["date"])
-    old["instrument"] = old["instrument"].astype(str).str.lower()
-    old["weight"] = pd.to_numeric(old["weight"], errors="coerce")
-    old = public_predictions[["date", "instrument"]].merge(old, on=["date", "instrument"], how="left")
-    if old["weight"].isna().any():
-        return pd.DataFrame()
-    out = panel[["date", "instrument", "primary_signal", "prediction", "sigma_annual", "next_date", "next_return"]].merge(
-        old, on=["date", "instrument"], how="inner"
-    )
-    out["candidate"] = "old_rule_based_strategy_weights_csv"
-    out["base_variant"] = "old_rule_based_strategy_weights_csv"
-    out["candidate_family"] = "comparison"
-    out["architecture"] = "none"
-    out["probability_gate"] = np.nan
-    out["target_vol"] = np.nan
-    out["raw_y_hat"] = np.nan
-    out["conviction"] = np.nan
-    return out
-
-
 def compute_turnover(weights: pd.DataFrame, config: CourseworkConfig = CONFIG) -> pd.DataFrame:
     rows: list[pd.DataFrame] = []
     for period in ("validation", "public"):
@@ -593,6 +573,41 @@ def compute_turnover(weights: pd.DataFrame, config: CourseworkConfig = CONFIG) -
             turnover.iloc[0] = wide.iloc[0].abs().sum()
             rows.append(pd.DataFrame({"period": period, "candidate": candidate, "date": wide.index, "turnover": turnover.to_numpy()}))
     return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=["period", "candidate", "date", "turnover"])
+
+
+def compute_average_holding_periods(weights: pd.DataFrame, config: CourseworkConfig = CONFIG) -> pd.DataFrame:
+    rows: list[dict[str, Any]] = []
+    for period in ("validation", "public"):
+        period_weights = weights[_period_mask(weights, period, config)].copy()
+        for candidate, candidate_frame in period_weights.groupby("candidate", sort=False):
+            runs: list[int] = []
+            for _, group in candidate_frame.sort_values(["instrument", "date"]).groupby("instrument", sort=False):
+                signs = np.sign(group["weight"].to_numpy(dtype=float))
+                current_sign = 0.0
+                current_len = 0
+                for sign in signs:
+                    if abs(sign) <= 1e-12:
+                        if current_sign != 0.0 and current_len:
+                            runs.append(current_len)
+                        current_sign = 0.0
+                        current_len = 0
+                    elif sign == current_sign:
+                        current_len += 1
+                    else:
+                        if current_sign != 0.0 and current_len:
+                            runs.append(current_len)
+                        current_sign = sign
+                        current_len = 1
+                if current_sign != 0.0 and current_len:
+                    runs.append(current_len)
+            rows.append(
+                {
+                    "period": period,
+                    "candidate": candidate,
+                    "average_holding_period": float(np.mean(runs)) if runs else np.nan,
+                }
+            )
+    return pd.DataFrame(rows)
 
 
 def compute_daily_returns(weights: pd.DataFrame, config: CourseworkConfig = CONFIG) -> pd.DataFrame:
@@ -810,7 +825,7 @@ def _write_reports(
     comparison = metrics[
         (metrics["period"] == "public")
         & (metrics["cost_bps"] == 2)
-        & (metrics["candidate"].isin([selection.selected_candidate, "blind_primary_signal_equal_weight", "old_rule_based_strategy_weights_csv"]))
+        & (metrics["candidate"].isin([selection.selected_candidate, "blind_primary_signal_equal_weight"]))
     ].sort_values("sharpe_ratio", ascending=False)
     top_validation = metrics[
         (metrics["period"] == "validation")
@@ -849,21 +864,21 @@ def _write_reports(
         "",
         _markdown_table(
             selected_rows,
-            ["cost_bps", "cumulative_return", "cagr", "realized_annual_volatility", "sharpe_ratio", "sortino_ratio", "calmar_ratio", "max_drawdown", "average_turnover", "average_gross_exposure"],
+            ["cost_bps", "cumulative_return", "cagr", "realized_annual_volatility", "sharpe_ratio", "sortino_ratio", "calmar_ratio", "max_drawdown", "average_holding_period", "average_turnover", "average_gross_exposure"],
         ),
         "",
         "## Public 2 bps Comparison",
         "",
         _markdown_table(
             comparison,
-            ["candidate", "cumulative_return", "cagr", "realized_annual_volatility", "sharpe_ratio", "max_drawdown", "average_turnover"],
+            ["candidate", "cumulative_return", "cagr", "realized_annual_volatility", "sharpe_ratio", "max_drawdown", "average_holding_period", "average_turnover"],
         ),
         "",
         "## Top Validation Candidates",
         "",
         _markdown_table(
             top_validation,
-            ["candidate", "architecture", "target_vol", "cumulative_return", "realized_annual_volatility", "sharpe_ratio", "max_drawdown", "average_turnover"],
+            ["candidate", "architecture", "target_vol", "cumulative_return", "realized_annual_volatility", "sharpe_ratio", "max_drawdown", "average_holding_period", "average_turnover"],
         ),
         "",
         "## Training Diagnostics",
@@ -874,7 +889,7 @@ def _write_reports(
         "",
         "## Limitation",
         "",
-        "The frozen final metamodel prediction file only covers the requested prediction window. For pre-public neural training rows, the strategy uses a causal expanding-window trust proxy as the probability channel. Public strategy weights use the frozen metamodel probabilities exactly.",
+        "The selected metamodel prediction file only covers the requested prediction window. For pre-public neural training rows, the strategy uses a causal expanding-window trust proxy as the probability channel. Public strategy weights use the selected metamodel probabilities exactly.",
         "",
     ]
     (output_dir / "strict_ppt_neural_portfolio_summary.md").write_text("\n".join(summary_lines), encoding="utf-8")
@@ -904,7 +919,6 @@ def _write_reports(
         "",
         f"Metamodel prediction path: {_final_prediction_path(config)}",
         f"Metamodel prediction SHA256: {sha256_file(_final_prediction_path(config))}",
-        f"Default public hash matches frozen final: {sha256_file(_final_prediction_path(config)) == config.promoted_final_hash if _is_default_public_window(config) else 'not_applicable_custom_window'}",
         f"Selected candidate: {selection.selected_candidate}",
         f"EWMA volatility used: yes, span={EWMA_SPAN}",
         "Direct negative Sharpe-loss backprop used: yes",
@@ -925,19 +939,21 @@ def _write_reports(
             "- Features use only information available at or before date t.",
             "- EWMA volatility uses returns up to date t, never t+1.",
             "- Weights at date t are evaluated on close-to-close return from t to t+1.",
-            "- Public weights use same-date primary signals and frozen metamodel probabilities.",
+            "- Public weights use same-date primary signals and selected metamodel probabilities.",
             "- Hidden 2022H2 data is not used.",
         ]
     )
     (output_dir / "strict_ppt_neural_portfolio_audit.txt").write_text("\n".join(audit_lines) + "\n", encoding="utf-8")
 
 
-def run_neural_portfolio_strategy(config: CourseworkConfig = CONFIG) -> dict[str, Any]:
+def run_neural_portfolio_strategy(
+    config: CourseworkConfig = CONFIG,
+    predictions: pd.DataFrame | None = None,
+) -> dict[str, Any]:
     """Run strict PPT-style neural portfolio construction."""
 
     _require_torch()
-    original_hash = sha256_file(_final_prediction_path(config))
-    panel, public_predictions = build_neural_panel(config)
+    panel, public_predictions = build_neural_panel(config, predictions=predictions)
     x_raw, meta = _build_window_dataset(panel)
 
     train_mask = (
@@ -973,14 +989,14 @@ def run_neural_portfolio_strategy(config: CourseworkConfig = CONFIG) -> dict[str
 
     neural_weights = _restrict_public_rows_to_prediction_panel(pd.concat(all_weight_frames, ignore_index=True), public_predictions, config)
     blind = _build_blind_baseline(panel, public_predictions, config)
-    old_rule = _build_old_rule_based_comparison(config, public_predictions, panel)
-    comparison_frames = [frame for frame in [blind, old_rule] if frame is not None and not frame.empty]
+    comparison_frames = [frame for frame in [blind] if frame is not None and not frame.empty]
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=FutureWarning, message=".*DataFrame concatenation.*")
         weights = pd.concat([neural_weights, *comparison_frames], ignore_index=True, sort=False)
 
     daily_returns = compute_daily_returns(weights, config)
     metrics = compute_metrics(daily_returns)
+    metrics = metrics.merge(compute_average_holding_periods(weights, config), on=["period", "candidate"], how="left")
     selection = select_strict_ppt_strategy(metrics)
     selected_weights = _selected_weight_file(neural_weights, selection, public_predictions, config)
     validation = validate_strict_ppt_strategy_weights(selected_weights, panel, public_predictions, config)
@@ -993,16 +1009,13 @@ def run_neural_portfolio_strategy(config: CourseworkConfig = CONFIG) -> dict[str
     selected_weights.to_csv(output_dir / "strict_ppt_neural_portfolio_strategy_weights.csv", index=False)
     _write_reports(metrics, selection, diagnostics, validation, output_dir, config)
 
-    final_hash = sha256_file(_final_prediction_path(config))
-    if final_hash != original_hash:
-        raise RuntimeError("Required metamodel prediction file changed during strict PPT neural strategy construction.")
-
     selected_metrics = metrics[(metrics["candidate"] == selection.selected_candidate) & (metrics["period"] == "public")].sort_values("cost_bps")
     comparison_2bps = metrics[
         (metrics["period"] == "public")
         & (metrics["cost_bps"] == 2)
-        & (metrics["candidate"].isin([selection.selected_candidate, "blind_primary_signal_equal_weight", "old_rule_based_strategy_weights_csv"]))
+        & (metrics["candidate"].isin([selection.selected_candidate, "blind_primary_signal_equal_weight"]))
     ].sort_values("candidate")
+    final_hash = sha256_file(_final_prediction_path(config))
 
     return {
         "selected_candidate": selection.selected_candidate,
@@ -1022,6 +1035,7 @@ def run_neural_portfolio_strategy(config: CourseworkConfig = CONFIG) -> dict[str
         "validation": validation,
         "selected_metrics": selected_metrics.to_dict("records"),
         "comparison_2bps": comparison_2bps.to_dict("records"),
+        "selected_weights": selected_weights,
         "final_prediction_hash": final_hash,
         "ewma_volatility_used": True,
         "direct_negative_sharpe_loss_used": True,

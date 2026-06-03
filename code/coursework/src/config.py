@@ -1,7 +1,7 @@
 """Central configuration for the BUSI70575 metamodel pipeline.
 
 This module stores paths, dates, feature flags, model grids, label defaults,
-and the frozen final-submission metadata used across the project.
+and submission metadata used across the project.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ USE_SIGNAL_HISTORY_FEATURES = True
 USE_VOL_STRESS_FEATURES = True
 USE_TREND_SCANNING_FEATURES = True
 USE_REGIME_INTERACTION_FEATURES = True
-USE_HMM_EXTENSION = False
+USE_HMM_EXTENSION = True
 
 INSTRUMENTS = [
     "es1s",
@@ -216,7 +216,7 @@ TRADING_DAYS_PER_YEAR = 252
 PROMOTED_FINAL_DESCRIPTION = "Calibrated 0.50 Logistic + 0.50 signal-history MLP blend"
 PROMOTED_FINAL_MEAN_AUC = 0.583
 PROMOTED_FINAL_MEAN_F1 = 0.626
-PROMOTED_FINAL_HASH = "c5c7ca869d905b384ef3c9072c3377e0f43c7a7ad03c9125aa062077f0f9b369"
+PROMOTED_FINAL_HASH = "94a2f1f93b3aacb8c597a76a3c19d4e4b93006eb65568116b8e8c8c7d91977f4"
 
 
 @dataclass(frozen=True)
@@ -226,6 +226,11 @@ class CourseworkConfig:
     ohlcv_path: Path = DEFAULT_OHLCV_PATH
     primary_signals_path: Path = DEFAULT_PRIMARY_SIGNALS_PATH
     output_dir: Path = DEFAULT_OUTPUT_DIR
+    feature_cache_path: Path | None = None
+    labeled_feature_cache_path: Path | None = None
+    use_feature_cache: bool = True
+    rebuild_feature_cache: bool = False
+    write_feature_cache: bool = True
     prediction_start: str = DEFAULT_PREDICTION_START
     prediction_end: str = DEFAULT_PREDICTION_END
     vertical_barrier_days: int = DEFAULT_VERTICAL_BARRIER_DAYS
@@ -252,6 +257,14 @@ class CourseworkConfig:
     @property
     def final_prediction_path(self) -> Path:
         return self.output_dir / "metamodel_predictions.csv"
+
+    @property
+    def feature_matrix_path(self) -> Path:
+        return self.feature_cache_path or self.output_dir / "engineered_feature_matrix.csv"
+
+    @property
+    def labeled_feature_matrix_path(self) -> Path:
+        return self.labeled_feature_cache_path or self.output_dir / "labeled_feature_matrix.csv"
 
     @property
     def promoted_blend_source_path(self) -> Path:

@@ -94,6 +94,8 @@ def cluster_importance_rows(
 
 
 def cluster_name_for_feature(feature: str) -> str:
+    if feature in {"primary_signal", "prev_signal", "signal_long", "signal_short"}:
+        return "primary_signal_context"
     if feature in SIDE_ADJUSTED_FEATURES:
         return "side_adjusted"
     if feature in SIGNAL_HISTORY_FEATURES or feature == "regime_conditioned_hit_rate_60d":
@@ -191,8 +193,111 @@ def compute_cluster_level_importance(
     feature_groups: dict[str, list[str]],
     config: CourseworkConfig,
 ) -> pd.DataFrame:
-    """Load cluster-level feature importance for the final submission."""
+    """Compute correlated-cluster permutation importance from this run's final blend."""
 
-    if config.cluster_importance_path.exists():
-        return pd.read_csv(config.cluster_importance_path)
-    return pd.DataFrame()
+    del feature_groups
+    diagnostics = final_model.get("diagnostics", {}) if isinstance(final_model, dict) else {}
+    component_models = diagnostics.get("component_models", {})
+    calibrator = diagnostics.get("calibrator")
+    if not component_models:
+        return pd.DataFrame()
+
+    prediction_start = pd.Timestamp(config.prediction_start)
+    prediction_end = pd.Timestamp(config.prediction_end)
+    data = labeled_data.copy()
+    data["date"] = pd.to_datetime(data["date"])
+    data["instrument"] = data["instrument"].astype(str).str.lower()
+    rng = np.random.default_rng(config.seed)
+    rows: list[dict[str, Any]] = []
+
+    def blended_probability(frame: pd.DataFrame, components: dict[str, Any]) -> np.ndarray:
+        probabilities: list[np.ndarray] = []
+        for component_name in ("logistic", "mlp"):
+            component = components.get(component_name)
+            if component is None:
+                continue
+            estimator = component["estimator"]
+            cols = component["feature_cols"]
+            probabilities.append(probability_of_positive(estimator, clean_feature_matrix(frame, cols)))
+        if len(probabilities) == 2:
+            raw_probability = 0.5 * probabilities[0] + 0.5 * probabilities[1]
+        elif len(probabilities) == 1:
+            raw_probability = probabilities[0]
+        else:
+            raw_probability = np.full(len(frame), 0.5)
+        if calibrator is not None:
+            return calibrator.predict_proba(np.asarray(raw_probability).reshape(-1, 1))[:, 1]
+        return np.asarray(raw_probability, dtype=float)
+
+    for inst, components in component_models.items():
+        train = data[
+            (data["instrument"] == inst)
+            & (data["date"] < prediction_start)
+            & data["label"].notna()
+        ].copy()
+        test = data[
+            (data["instrument"] == inst)
+            & (data["date"] >= prediction_start)
+            & (data["date"] <= prediction_end)
+            & data["label"].notna()
+        ].copy()
+        if len(test) < 5:
+            continue
+
+        used_features = set()
+        for component in components.values():
+            used_features.update(component.get("feature_cols", []))
+        used_features = sorted(used_features & set(feature_columns) & set(test.columns))
+        if not used_features:
+            continue
+        if len(train) >= 20:
+            cluster_source = clean_feature_matrix(train, used_features)
+            clusters = correlated_clusters(cluster_source, used_features, threshold=0.75)
+            cluster_definition = "absolute training correlation >= 0.75"
+        else:
+            clusters = [[feature] for feature in used_features]
+            cluster_definition = "single-feature fallback; not enough training rows for correlation clustering"
+
+        y_test = test["label"].astype(int).to_numpy()
+        baseline_proba = blended_probability(test, components)
+        baseline_metrics = metric_bundle(y_test, baseline_proba, threshold=0.5)
+
+        for cluster_id, cluster_features in enumerate(clusters, start=1):
+            features = sorted(set(cluster_features) & set(used_features))
+            if not features:
+                continue
+            families = pd.Series([cluster_name_for_feature(feature) for feature in features]).value_counts()
+            dominant_family = str(families.index[0]) if len(families) else "unknown"
+            auc_values = []
+            f1_values = []
+            for _ in range(3):
+                permuted = test.copy()
+                order = rng.permutation(len(permuted))
+                permuted.loc[:, features] = permuted.loc[:, features].iloc[order].to_numpy()
+                permuted_proba = blended_probability(permuted, components)
+                permuted_metrics = metric_bundle(y_test, permuted_proba, threshold=0.5)
+                auc_values.append(permuted_metrics["roc_auc"])
+                f1_values.append(permuted_metrics["f1"])
+
+            perm_auc = float(np.nanmean(auc_values)) if auc_values else np.nan
+            perm_f1 = float(np.nanmean(f1_values)) if f1_values else np.nan
+            rows.append(
+                {
+                    "experiment": final_model.get("name", "selected_probability_blend"),
+                    "instrument": inst,
+                    "cluster_id": cluster_id,
+                    "cluster": f"corr_cluster_{cluster_id:02d}_{dominant_family}",
+                    "dominant_family": dominant_family,
+                    "n_features": len(features),
+                    "features": "; ".join(features),
+                    "cluster_definition": cluster_definition,
+                    "importance_method": "current_run_cluster_mda",
+                    "baseline_roc_auc": baseline_metrics["roc_auc"],
+                    "permuted_roc_auc": perm_auc,
+                    "roc_auc_drop": baseline_metrics["roc_auc"] - perm_auc if np.isfinite(baseline_metrics["roc_auc"]) and np.isfinite(perm_auc) else np.nan,
+                    "baseline_f1": baseline_metrics["f1"],
+                    "permuted_f1": perm_f1,
+                    "f1_drop": baseline_metrics["f1"] - perm_f1 if np.isfinite(baseline_metrics["f1"]) and np.isfinite(perm_f1) else np.nan,
+                }
+            )
+    return pd.DataFrame(rows)

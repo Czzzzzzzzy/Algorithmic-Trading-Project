@@ -1,0 +1,18 @@
+{
+  "enable_hmm": true,
+  "feature_recipe_version": 2,
+  "ohlcv": {
+    "name": "ohlcv_data.csv",
+    "sha256": "d0f18049e1a2c6e2f2917f5475e7038c6d09ea017949f4c24ec8d358c9a337ea",
+    "size": 7752304
+  },
+  "primary_signals": {
+    "name": "primary_signals.csv",
+    "sha256": "ea3e489f7c421b917997c69b3580527305db98aa708c88c146bc35c4f28642a6",
+    "size": 23209
+  },
+  "profit_taking_multiplier": 1.5,
+  "seed": 42,
+  "stop_loss_multiplier": 1.5,
+  "vertical_barrier_days": 10
+}

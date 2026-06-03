@@ -1,0 +1,19 @@
+# Final Integration Audit
+
+Final model: Calibrated 0.50 Logistic + 0.50 signal-history MLP blend
+Final prediction file: /Users/ziyunjameschen/Downloads/IC_本地/algorithmic trading/Final_Submission_Package_6:1/code/outputs/metamodel_predictions.csv
+Final prediction SHA256: 94a2f1f93b3aacb8c597a76a3c19d4e4b93006eb65568116b8e8c8c7d91977f4
+HMM enabled: True
+
+Coursework pipeline stages represented:
+1. Feature engineering from lagged OHLCV-derived data and market context.
+2. Triple-barrier meta-label construction for non-zero primary-signal trade opportunities.
+3. Model-suite comparison across linear, tree-based, boosting, and MLP models.
+4. Cluster-level permutation feature importance.
+5. Clean out-of-sample evaluation with primary-signal baseline comparison.
+6. Final probability export with exact columns date,instrument,prediction.
+
+Selected-file handling:
+- The prediction file uses exact columns date,instrument,prediction.
+- The prediction file is written from the selected blend trained in the current workflow run.
+- Model comparison, feature, and audit files are written as supporting workflow artifacts.

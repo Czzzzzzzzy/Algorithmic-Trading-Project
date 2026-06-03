@@ -52,12 +52,10 @@ def validate_date_instrument_panel(frame: pd.DataFrame, required_instruments: li
     }
 
 
-def validate_prediction_file(predictions: pd.DataFrame | str | Path, require_probability_bounds: bool = True) -> dict[str, object]:
-    if isinstance(predictions, (str, Path)):
-        predictions = pd.read_csv(predictions)
+def validate_prediction_frame(predictions: pd.DataFrame, require_probability_bounds: bool = True) -> dict[str, object]:
     expected = ["date", "instrument", "prediction"]
     if list(predictions.columns) != expected:
-        raise ValueError(f"Prediction file must have exact columns {expected}; got {list(predictions.columns)}")
+        raise ValueError(f"Prediction output must have exact columns {expected}; got {list(predictions.columns)}")
     out = predictions.copy()
     out["date"] = pd.to_datetime(out["date"])
     validate_no_duplicates(out)
@@ -66,6 +64,12 @@ def validate_prediction_file(predictions: pd.DataFrame | str | Path, require_pro
     if require_probability_bounds and not out["prediction"].between(0, 1).all():
         raise ValueError("Prediction probabilities must lie in [0, 1].")
     return validate_date_instrument_panel(out)
+
+
+def validate_prediction_file(predictions: pd.DataFrame | str | Path, require_probability_bounds: bool = True) -> dict[str, object]:
+    if isinstance(predictions, (str, Path)):
+        predictions = pd.read_csv(predictions)
+    return validate_prediction_frame(predictions, require_probability_bounds=require_probability_bounds)
 
 
 def validate_panel(raw_data: dict[str, pd.DataFrame] | pd.DataFrame, config: CourseworkConfig) -> dict[str, object]:

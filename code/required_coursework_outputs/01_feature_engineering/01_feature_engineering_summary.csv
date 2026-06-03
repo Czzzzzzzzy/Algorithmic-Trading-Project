@@ -1,0 +1,6 @@
+coursework_section,feature_block,n_features_available,examples,what_it_captures
+1 Feature Engineering,technical_indicators_and_market_context,68,"RSI, MACD, Bollinger/Stochastic context, lagged returns, momentum, volume/open-interest, cross-sectional ranks",Baseline feature set used across all model families and by the Logistic anchor.
+1 Feature Engineering,latent_unsupervised_regimes,23,"GMM probabilities/states, PCA OHLCV factors, HMM filtered state probabilities",Unsupervised regime context fitted without using the 2022 prediction window.
+1 Feature Engineering,side_adjusted,7,"Signal-direction-adjusted returns, momentum, RSI, MACD, Bollinger position",Measures whether the market is moving with or against the proposed primary signal.
+1 Feature Engineering,signal_history,9,"Rolling hit rates, average signal return, long/short win rates, success/failure streaks",Used by the MLP part of the final blend to learn recent primary-signal reliability.
+1 Feature Engineering,volatility_trend_regime_interactions,33,"Volatility stress, drawdowns, trend t-stats, latent regime x primary-signal interactions",Context features tried during feature ablation and model comparison.

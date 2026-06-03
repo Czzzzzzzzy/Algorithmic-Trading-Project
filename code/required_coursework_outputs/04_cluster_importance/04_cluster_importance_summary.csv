@@ -1,0 +1,12 @@
+dominant_family,n_clusters,instruments,mean_roc_auc_drop,mean_positive_auc_drop,mean_f1_drop,mean_positive_f1_drop,example_features
+return_momentum,20,10,0.009879433868445883,0.015711033865079473,0.00028101563858460855,0.002725670826971116,amihud_20; asset_class_mom_20; asset_class_vol_20; atr_14; bollinger_bandwidth_20; bollinger_pos_20; cs_vol_20_rank; downside_vol_20; ewma_vol_20; ewma_vol_60; gmm_regime_0; gmm_regime_2; gmm_regime_id; ma_gap_10; ma_gap_20; ma_gap_5; ma_gap_63; macd_hist_pct; macd_pct; macd_signal_pct; mom_10; mom_20; mom_5; mom_63; parkinson_vol_20; pca_ohlcv_1; price_z_10; price_z_20; price_z_5; price_z_63; range_pct; rsi_14; rv_10; rv_20; rv_5; rv_63; stoch_14
+pca_latent,9,8,0.01145680213711342,0.012825077361943974,0.005728295938487948,0.005728295938487948,pca_ohlcv_2
+primary_signal_context,18,10,-0.005040072048305465,0.011931443878373443,0.0036765440167455562,0.005874107920410842,primary_signal; signal_long; signal_short
+gmm_regime,26,10,0.004225252910029475,0.010631236453640839,0.0001704087022662367,0.002684470660716098,gmm_entropy
+cross_sectional,48,10,0.005628498348953581,0.00957214812728948,0.0034299265269793476,0.004227649943278573,cs_mom_20_rank
+volume_liquidity,32,10,0.003148260726748611,0.005752661816850102,0.0014259372274572062,0.0021113540083903554,log_dollar_volume; volume_oi_ratio; volume_z_20
+volatility_stress,8,5,0.002204709086985307,0.005612659985533466,-0.004819893065371977,0.0013640639772105473,ewma_vol_20; pca_ohlcv_1; range_pct; rv_10; rv_5
+open_interest,36,10,0.0005297623539399113,0.005118041062688043,0.0017608722658348122,0.002520953494844072,open_interest_chg_1
+technical_indicators,70,10,0.0012278132067139816,0.003473307643194853,-0.00010537030666950473,0.0014121383092693832,signal_long_rate_20; signal_short_rate_20
+signal_history,71,10,0.0002616849020137351,0.0031260866545091814,-0.0004479441380974996,0.0012410899224518368,signal_avg_return_60d; signal_hit_rate_120d; signal_hit_rate_60d; signal_win_rate_long_60d
+side_adjusted,33,9,-0.000489097087763928,0.0030745282778058243,0.0007542219695020201,0.0015165002252965506,side_bollinger_position; side_rsi; side_vol_adj_momentum

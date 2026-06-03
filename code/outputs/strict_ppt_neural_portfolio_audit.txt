@@ -1,0 +1,39 @@
+# Strict PPT Neural Portfolio Audit
+
+Metamodel prediction path: /Users/ziyunjameschen/Downloads/IC_本地/algorithmic trading/Final_Submission_Package_6:1/code/outputs/metamodel_predictions.csv
+Metamodel prediction SHA256: 94a2f1f93b3aacb8c597a76a3c19d4e4b93006eb65568116b8e8c8c7d91977f4
+Selected candidate: strict_ppt_gru_constrained_tv15pct
+EWMA volatility used: yes, span=60
+Direct negative Sharpe-loss backprop used: yes
+Tanh-bounded conviction used: yes
+Primary signal and prediction separate channels: yes
+Training period: dates < 2021-07-01
+Validation period: 2021-07-01 to 2021-12-31
+Prediction window: 2022-01-01 to 2022-06-30
+
+Validation checks:
+- rows: 1408
+- date_count: 128
+- instrument_count: 11
+- columns: date,instrument,weight
+- no_missing: True
+- no_duplicates: True
+- finite_weight: True
+- lowercase_instruments: True
+- min_weight: -0.25
+- max_weight: 0.25
+- max_abs_weight: 0.25
+- gross_exposure_mean: 0.7770521752164061
+- gross_exposure_max: 1.6855911537000001
+- zero_signal_nonzero_weight: 0
+- direction_misaligned_weight: 0
+- cap_exceeded: 0
+- gross_exposure_cap_exceeded: 0
+- no_hidden_2022h2_weight_dates: True
+
+Leakage controls:
+- Features use only information available at or before date t.
+- EWMA volatility uses returns up to date t, never t+1.
+- Weights at date t are evaluated on close-to-close return from t to t+1.
+- Public weights use same-date primary signals and selected metamodel probabilities.
+- Hidden 2022H2 data is not used.

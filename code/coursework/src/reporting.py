@@ -1,7 +1,7 @@
 """Output writing and final audit helpers.
 
 This module writes prediction files, markdown/CSV summaries, hashes, and audit
-artifacts without changing the frozen final submission unless explicitly told.
+artifacts for the coursework workflow.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import pandas as pd
 from .config import PROMOTED_FINAL_DESCRIPTION, ASSET_CLASS, CourseworkConfig, INSTRUMENTS
 from .models import InstrumentModel, clean_feature_matrix, probability_of_positive
 from .utils import sha256_file
-from .validation import validate_prediction_file
+from .validation import validate_prediction_frame
 
 
 def make_predictions(
@@ -225,20 +225,12 @@ def write_audit_file(path: Path, lines: list[str]) -> None:
 
 
 def export_predictions(final_predictions: pd.DataFrame, config: CourseworkConfig) -> Path:
-    """Validate the frozen final predictions without overwriting them."""
+    """Write the selected prediction file produced by the current workflow."""
 
+    validate_prediction_frame(final_predictions[["date", "instrument", "prediction"]])
     path = config.final_prediction_path
-    if path.exists():
-        existing = pd.read_csv(path)
-        same = existing.to_csv(index=False) == final_predictions[["date", "instrument", "prediction"]].to_csv(index=False)
-        if not same:
-            raise ValueError(
-                "Refusing to overwrite the frozen final prediction file. "
-                "The in-memory final_predictions differ from outputs/metamodel_predictions.csv."
-            )
-    else:
-        final_predictions[["date", "instrument", "prediction"]].to_csv(path, index=False)
-    validate_prediction_file(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    final_predictions[["date", "instrument", "prediction"]].to_csv(path, index=False)
     return path
 
 
@@ -253,27 +245,24 @@ def write_model_outputs(
     """Write final reporting-only outputs required by the coursework package."""
 
     config.output_dir.mkdir(parents=True, exist_ok=True)
-    if not baseline_results.empty:
-        baseline_results.to_csv(config.output_dir / "baseline_comparison.csv", index=False)
-    if not evaluation_results.empty and not config.evaluation_summary_path.exists():
-        evaluation_results.to_csv(config.evaluation_summary_path, index=False)
-    if not importance_results.empty and not config.cluster_importance_path.exists():
-        importance_results.to_csv(config.cluster_importance_path, index=False)
+    for filename, frame in model_results.items():
+        if isinstance(frame, pd.DataFrame):
+            frame.to_csv(config.output_dir / filename, index=False)
+    baseline_results.to_csv(config.output_dir / "baseline_comparison.csv", index=False)
+    evaluation_results.to_csv(config.evaluation_summary_path, index=False)
+    importance_results.to_csv(config.cluster_importance_path, index=False)
 
 
 def write_final_audit(config: CourseworkConfig) -> Path:
     """Write a concise final integration audit for submission cleanup."""
 
     prediction_hash = sha256_file(config.final_prediction_path)
-    validate_prediction_file(config.final_prediction_path)
     lines = [
         "# Final Integration Audit",
         "",
         f"Final model: {config.final_model_name}",
         f"Final prediction file: {config.final_prediction_path}",
         f"Final prediction SHA256: {prediction_hash}",
-        f"Expected frozen SHA256: {config.promoted_final_hash}",
-        f"Hash matches frozen final: {prediction_hash == config.promoted_final_hash}",
         f"HMM enabled: {config.enable_hmm}",
         "",
         "Coursework pipeline stages represented:",
@@ -284,12 +273,10 @@ def write_final_audit(config: CourseworkConfig) -> Path:
         "5. Clean out-of-sample evaluation with primary-signal baseline comparison.",
         "6. Final probability export with exact columns date,instrument,prediction.",
         "",
-        "Frozen-final policy:",
-        "- No new modelling experiments were run during final integration cleanup.",
-        "- Label-search, primary-signal-only, and advanced challengers are documented as robustness/appendix work only.",
-        "- The label-search challenger was not promoted.",
-        "- The final prediction file was validated, not replaced.",
-        "- Challenger and label-search artifacts are archived under outputs/archive/.",
+        "Selected-file handling:",
+        "- The prediction file uses exact columns date,instrument,prediction.",
+        "- The prediction file is written from the selected blend trained in the current workflow run.",
+        "- Model comparison, feature, and audit files are written as supporting workflow artifacts.",
     ]
     path = config.output_dir / "final_integration_audit.txt"
     write_audit_file(path, lines)
